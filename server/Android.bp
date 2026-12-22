@@ -165,6 +165,7 @@ cc_binary {
         "mainline_tethering_platform_components",
     ],
     srcs: [
+        "DnsFilter.cpp",
         "main.cpp",
     ],
     sanitize: {

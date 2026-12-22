@@ -41,6 +41,7 @@
 #include <processgroup/processgroup.h>
 
 #include "Controllers.h"
+#include "DnsFilter.h"
 #include "FwmarkServer.h"
 #include "MDnsService.h"
 #include "NFLogListener.h"
@@ -95,7 +96,7 @@ int tagSocketCallback(int sockFd, uint32_t tag, uid_t uid, pid_t) {
     return libnetd_updatable_tagSocket(sockFd, tag, uid, AID_DNS);
 }
 
-bool evaluateDomainNameCallback(const android_net_context& netcontext, const char* /*name*/) {
+bool evaluateDomainNameCallback(const android_net_context& netcontext, const char* name) {
     // OEMs should NOT modify IF statement, or DNS control provided by mainline modules may break.
     if (!gCtls->netCtrl.isUidAllowed(netcontext.app_netid, netcontext.uid)) {
         ALOGI("uid %d is not allowed to use netid %u", netcontext.uid, netcontext.app_netid);
@@ -103,8 +104,11 @@ bool evaluateDomainNameCallback(const android_net_context& netcontext, const cha
     }
 
     // Add OEM customization from here
-    // ...
-    return true;
+    // Ad blocking (ZeroOne Hub)
+    if (name == nullptr || !android::net::dnsfilter::active()) return true;
+    const bool vpn = gCtls->netCtrl.isVirtualNetwork(netcontext.app_netid) ||
+                     gCtls->netCtrl.isVirtualNetwork(netcontext.dns_netid);
+    return android::net::dnsfilter::allows(netcontext.uid, name, vpn);
 }
 
 bool initDnsResolver() {
@@ -186,6 +190,8 @@ int main(const int argc, const char* argv[]) {
     // TODO: Check if we could remove it since resolver cache no loger
     // checks this environment variable after aosp/838050.
     setenv("ANDROID_DNS_MODE", "local", 1);
+    // After setenv: its thread reads the environment for the time zone
+    android::net::dnsfilter::start();
     // Note that only call initDnsResolver after gCtls initializing.
     if (!initDnsResolver()) {
         ALOGE("Unable to init resolver");
