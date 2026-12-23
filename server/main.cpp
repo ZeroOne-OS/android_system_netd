@@ -43,7 +43,6 @@
 #include "Controllers.h"
 #include "DnsFilter.h"
 #include "FwmarkServer.h"
-#include "MDnsService.h"
 #include "NFLogListener.h"
 #include "NetdConstants.h"
 #include "NetdHwAidlService.h"
@@ -63,7 +62,6 @@ using android::net::FwmarkServer;
 using android::net::gCtls;
 using android::net::gLog;
 using android::net::makeNFLogListener;
-using android::net::MDnsService;
 using android::net::NetdHwService;
 using android::net::NetdNativeService;
 using android::net::NetlinkManager;
@@ -113,6 +111,7 @@ bool evaluateDomainNameCallback(const android_net_context& netcontext, const cha
 
 bool initDnsResolver() {
     ResolverNetdCallbacks callbacks = {
+            // No longer called by DnsResolver (on any Android release).
             .check_calling_permission = &checkCallingPermissionCallback,
             .get_network_context = &getNetworkContextCallback,
             .log = &logCallback,
@@ -198,7 +197,7 @@ int main(const int argc, const char* argv[]) {
         exit(1);
     }
 
-    FwmarkServer fwmarkServer(&gCtls->netCtrl, &gCtls->eventReporter);
+    FwmarkServer fwmarkServer(&gCtls->netCtrl);
     if (fwmarkServer.startListener()) {
         ALOGE("Unable to start FwmarkServer (%s)", strerror(errno));
         exit(1);
@@ -211,12 +210,6 @@ int main(const int argc, const char* argv[]) {
         exit(1);
     }
     gLog.info("Registering NetdNativeService: %" PRId64 "us", subTime.getTimeAndResetUs());
-
-    if ((ret = MDnsService::start()) != android::OK) {
-        ALOGE("Unable to start MDnsService: %d", ret);
-        exit(1);
-    }
-    gLog.info("Registering MDnsService: %" PRId64 "us", subTime.getTimeAndResetUs());
 
     android::net::process::ScopedPidFile pidFile(PID_FILE_PATH);
 
